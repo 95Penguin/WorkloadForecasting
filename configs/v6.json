@@ -1,0 +1,11 @@
+{
+  "seeds": [42, 7, 2026],
+  "epochs": 32,
+  "patience": 6,
+  "batch": 512,
+  "lr": 0.012,
+  "ablate": ["baseline", "drop_raw", "drop_shape", "drop_level", "drop_slope", "drop_diff"],
+  "cnn": ["siamese", "siamese_plus", "split", "split_plus"],
+  "gain": ["baseline_gain", "split_plus_gain"],
+  "gain_weight": 0.5
+}
