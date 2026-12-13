@@ -1,0 +1,5 @@
+{
+  "seeds": [42, 7, 2026],
+  "models": {"single": [1, 0.0], "dual": [2, 0.0], "single_rank": [1, 0.2], "dual_rank": [2, 0.2]},
+  "epochs": 32, "patience": 6, "half_hours": 6
+}

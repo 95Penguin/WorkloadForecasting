@@ -1,0 +1,14 @@
+{
+ "epochs": 80, "patience": 8, "batch": 256,
+ "seeds": [42,7,2026],
+ "grid": {
+    "linear": [{"length":888},{"length":288}],
+    "dlinear": [{"length":888},{"length":288}],
+    "nlinear": [{"length":888},{"length":288}],
+    "cycle": [{"length":888},{"length":888,"hidden":64}],
+    "lstm": [{"length":48,"lr":0.003},{"length":96,"hidden":32,"lr":0.003}],
+    "raft": [{"length":96,"lr":0.002},{"length":288,"lr":0.002}],
+    "patch": [{"length":888},{"length":888,"width":32,"depth":2}],
+    "kae": [{"width":16},{"width":32}]
+ }
+}
