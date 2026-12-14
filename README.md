@@ -1,50 +1,57 @@
 # WorkloadForecasting
 
-微服务请求负载的多步预测实验。模型将未来 12 步的负载预测拆成近期回归、历史水平参考和历史变化量参考。两种历史参考各自学习相似日期的权重，再按已观测到的预测误差更新组合系数。
+微服务请求负载的 12 步预测实验。定版模型为 **V16**。五分钟数据预测未来一小时，ChronoGraph 半小时数据预测未来六小时。项目按服务分别训练，适用于历史回放。
 
-[第六、七轮实验与复现命令](EXPERIMENTS_V6.md) · [第八、九轮实验与复现命令](EXPERIMENTS_V8.md)
+[最终模型](models/final.py) · [训练与回测](experiments/paper/benchmark.py) · [数据说明](data/README.md) · [实验索引](docs/experiments/README.md) · [基线实现](baselines/README.md)
 
 ## 快速运行
 
-使用 Python 3.11 和 CPU。下列命令从零开始训练和回测合成序列，不需要下载业务数据、外部模型或检查点。示例数据仅用于检查流程，临时训练文件会自动清理。
+在仓库根目录使用 Python 3.11 和 CPU。示例在合成序列上用三个种子拟合并验证 V16，不需要原始数据、模型权重或上游仓库。
 
 ```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python demo.py
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests
 ```
 
-## 方法
+## 模型
 
-1. 从同一服务的最近 24 个观测拟合逐步稳健岭回归，得到局部参考 B。
-2. [检索器](models/ranked_retrieval.py) 读取此前最多七天的同期片段。根据数值、形态、近期均值、首尾变化及一阶差分五种距离，用共享编码层和两个评分头分别为候选日期加权。一个头读取历史绝对值 F，另一个读取变化量并平移到当前水平，得到 A。
-3. [在线校正](models/transfer.py) 在每个预测步长估计非负权重 u、v，约束 u + v ≤ 1。最终输出 B + u(F − B) + v(A − B)。第 h 步的真实值到达后才更新对应的误差统计。
+1. [近期回归](models/predictor.py)利用最近 24 个观测，为每个步长生成稳健岭回归参考。
+2. [双头检索](models/ranked_retrieval.py)比较最近八个观测与过去七天的同期片段。两个评分头分别选择适合迁移绝对水平和变化量的日期，变化量以最近三点均值为锚。
+3. [权重校正](models/consistency.py)只用已到期的误差逐步更新组合权重，并利用历史候选之间的分歧修正权重。这一版本也是 V9 对照。
+4. [条件修正](models/guard_v16.py)比较完整预测与验证期选出的单路历史策略。对上调和下调分别估计历史收益，扣除额外高峰短缺，仅在净收益为正时采用修正。近期标准化误差越大，修正幅度越小。模型选择规则见[实验方案](docs/experiments/V16-protocol.md)。
 
-## 数据与完整实验
+## 真实数据回测
 
-本仓库提供代码、配置、测试和输入摘要。原始数据、历史实验表、预测轨迹、模型权重与第三方网络源码未随仓库发布。[数据说明](data/README.md) 列出了来源和目录约定。精确回放要求输入与摘要一致。ChronoGraph 使用半小时入边调用量，其他数据使用五分钟粒度。
-
-准备好相应输入后，在项目根目录执行下列命令。前三个数据集的快速验证使用 --scope pilot，完整实验使用 --scope all。测试阶段读取固定检查点。最后一条示例命令需要先生成 controls 预测文件。
+按[输入清单](data/README.md)准备文件。以下各范围均从输入序列重新拟合 V9 和 V16，无需旧预测缓存。默认结果在 `results/v16/<scope>/`，分别保存种子、划分及数据集均值。默认线程数可用 `--workers` 调整。
 
 ```sh
-python -m experiments.retrieval --scope all --workers 3
-python -m experiments.retrieval --scope all --test --workers 3
-python -m experiments.retrieval_controls
-python predict_v5.py --dataset MQPS --series app0 --fold 1
+python -m experiments.paper.benchmark --scope core --workers 2
+python -m experiments.paper.benchmark --scope all --workers 2
 ```
 
-[配置](configs/retrieval.json) 包含三个种子和四种网络设置。--resume 复用兼容的检查点。以 python -m experiments.runtime_v5 运行单线程分段计时，需要三个主数据集。汇总脚本会与历史表逐折对齐，依赖 research/retrieval/folds.csv 和 results/v4/folds.csv。如需复建，先用 python -m research.retrieval.probe 生成验证对照，并依次运行旧版实验。
+| 范围 | 输入和划分 |
+|---|---|
+| core | MQPS、Humas、MicroSS 共 25 个时间划分 |
+| all | core 加 ChronoGraph 开发组的 50 个服务 |
+| review | 另 240 个 ChronoGraph 服务，需要[重建步骤](docs/experiments/README.md) |
+| complete | all 与 review 共 315 个划分，单列复查组 |
 
-```sh
-python -m experiments.retrieval_summary validation
-python -m experiments.retrieval_summary test
-python -m experiments.retrieval_report
-```
+冷启动和验证期预热分开汇报。两个协议均用验证数据选模型及历史参考。冷启动只在测试时开始累计反馈。预热沿用验证后半段的底层反馈，V16 的外层修正每段均从零开始。每个预测步长只在对应真实值到达后更新。滑动窗口相互重叠。
 
-## 基线与历史版本
+## 目录
 
-[基线说明](baselines/README.md) 记录了各模型的轻量适配、数据范围与训练预算。train.py、旧版基线测试和部分历史实验要求额外准备 [KAE-Informer 的指定版本](vendor/kae/README.md)。取得对应版本后运行 python prepare_kae.py /path/to/KAE-Informer，其中传入的目录应直接包含 models 和 utils。该工具在本地校验并调整六个文件的导入路径。未准备该组件时，测试发现会跳过依赖它的旧基线测试。
+| 目录 | 内容 |
+|---|---|
+| [models](models/) | 最终预测、检索、在线权重和消融实现 |
+| [experiments/paper](experiments/paper/) | 定版模型回测和论文主表 |
+| [experiments/reporting](experiments/reporting/) | 历史结果汇总、图表和归档工具 |
+| [experiments](experiments/) | 保留原训练路径的历史版本与控制实验 |
+| [docs/experiments](docs/experiments/) | 实验协议、依赖与复现步骤 |
+| [baselines](baselines/) · [configs](configs/) | 基线、配置与训练预算 |
+| [utils](utils/) · [tests](tests/) | 加载、切分、指标与测试 |
+| [archive](archive/) · [research](research/) | 早期实验与探索脚本 |
 
-archive 保留早期实验脚本，使用相对符号链接访问相同的输入和输出目录。早期模型与第五轮的训练方式不同。predict_v5.py 加载检索权重并重建局部回归和在线状态，只用于历史回测。
+源码仓库不含负载序列、预测缓存、训练权重、第三方源码或本地论文。部分历史实验与测试依赖本地快照及可选的 KAE-Informer、SARAF 源码，详见实验索引。

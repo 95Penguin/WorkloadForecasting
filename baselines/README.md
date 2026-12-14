@@ -13,6 +13,7 @@
 | PatchTST | [patch.py](patch.py) | 宽度 16 单层双头、宽度 32 双层四头 | [PatchTST](https://github.com/yuqinie98/PatchTST) 的本地小型改写。888 点，块长 48，步幅 24，PyTorch Transformer 编码层 |
 | KAE-Informer | [kae.py](kae.py) | 时序及事件分支宽度 16、32 | [上游版本与代码来源](../vendor/kae/README.md)。训练段拟合 Prophet 日周期，22 点残差序列，前三日 DTW 搜索，单层双头及简化的辅助损失 |
 | LightGBM | [tree.py](../experiments/tree.py) | 每个步长 7、15 叶 | 近期负载、日内相位、最多七天的前段与对应步长的同期值及变化量。历史不足保留缺失。每步回归相对近三点均值的变化，200 轮上限、早停 18，单线程确定性训练 |
+| SARAF | [saraf_v13.py](../experiments/saraf_v13.py) | 半日配 10 个近邻、一日配 20 个近邻 | [上游模型](https://github.com/ShiqiaoZhou/SARAF/tree/7b49aa8aabb38e8fe63adbc3146b1890958bf3ca)，单变量，训练字典，CPU 批量检索 |
 
 ## 选参规则
 
@@ -20,7 +21,7 @@
 
 每个已选模型保留预测、起点、种子、两套配置的验证误差轨迹、轮数和参数量。没有保存网络权重。训练脚本、模型代码、公共工具、网格或数据摘要改变时，旧神经缓存失效。训练和汇总都会核对本地数据。V4 的结果与旧缓存分目录存放。
 
-主组对每个划分先求三个种子的指标均值，再按划分等权。seed_std 是各个种子跨划分均值的样本标准差。PatchTST 与 KAE 目前仅运行三个数据集各一组、种子 42，单独汇报。第三轮 KNN、DTW-KNN、LightGBM、RAFT 和五分支结果均由历史缓存复核。对应实现见 [targeted_v3.py](../archive/targeted_v3.py) 和 [fallback_v2.py](../archive/fallback_v2.py)。
+主组对每个划分先求三个种子的指标均值，再按划分等权。seed_std 是各个种子跨划分均值的样本标准差。V4 的 PatchTST 与 KAE 试跑使用种子 42。V11 已完成三个五分钟数据源的 25 个划分、三个种子和每组两套配置。第三轮 KNN、DTW-KNN、LightGBM、RAFT 和五分支结果均由历史缓存复核。对应实现见 [targeted_v3.py](../archive/targeted_v3.py) 和 [fallback_v2.py](../archive/fallback_v2.py)。
 
 ## 比较时需要留意
 

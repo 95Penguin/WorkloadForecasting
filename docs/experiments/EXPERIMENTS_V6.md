@@ -4,7 +4,7 @@
 
 ## 第六轮检索
 
-[输入和训练配置](configs/v6.json) · [编码与辅助目标](models/siamese_v6.py) · [训练和回放](experiments/encode_v6.py)
+[输入和训练配置](../../configs/v6.json) · [编码与辅助目标](../../models/siamese_v6.py) · [训练和回放](../../experiments/encode_v6.py)
 
 从项目根目录按顺序运行。--resume 在代码、配置和训练验证输入相同的情况下复用权重。仅调试可在训练和回放两处加 --scope pilot，完整汇总需要全部 75 个划分。
 
@@ -26,7 +26,7 @@ done
 
 ## 第七轮反馈
 
-[遗忘系数与快慢预测组合](models/memory_v7.py) · [单独回放](experiments/feedback_v7.py)
+[遗忘系数与快慢预测组合](../../models/memory_v7.py) · [单独回放](../../experiments/feedback_v7.py)
 
 ```sh
 .venv/bin/python -m experiments.feedback_v7
